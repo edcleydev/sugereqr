@@ -2,11 +2,10 @@
 
 Sugestões anônimas por QR code para estabelecimentos.
 
-O dono se cadastra, imprime um cartaz com o QR do estabelecimento e coloca no balcão, na mesa ou na porta.
-O cliente escaneia, escreve o que pensa (com nota opcional de 1 a 5 estrelas) e envia sem se identificar.
-A mensagem cai apenas no painel do dono daquele estabelecimento.
+**Site publicado:** <https://sugereqr.vercel.app>  
+**Código:** <https://github.com/edcleydev/sugereqr>
 
-> Projeto novo em `D:\Projetos\sugereqr`. Está rodando localmente e **não foi publicado** em nenhuma plataforma.
+O dono se cadastra, imprime um cartaz com o QR do estabelecimento e coloca no balcão, na mesa ou na porta. O cliente escaneia, escreve o que pensa (com nota opcional de 1 a 5 estrelas) e envia sem se identificar. A mensagem cai apenas no painel do dono daquele estabelecimento.
 
 ## O que já funciona
 
@@ -44,55 +43,50 @@ A mensagem cai apenas no painel do dono daquele estabelecimento.
 
 ## Como rodar localmente
 
-Requisitos: Node.js 20 ou mais recente (testado com Node 26) e npm.
-
-O projeto já foi instalado e o banco local já foi criado nesta máquina. Para subir de novo:
+Requisitos: Node.js 20 ou mais recente, npm e PostgreSQL. O jeito mais simples de ter o banco local é com Docker.
 
 ```powershell
-cd D:\Projetos\sugereqr
+docker compose up -d          # sobe o PostgreSQL local na porta 5434
+Copy-Item .env.example .env   # no Linux/macOS: cp .env.example .env
+npm install
+npm run db:deploy             # aplica as migrações
+npm run db:seed               # cria/atualiza o administrador
 npm run dev
 ```
 
 Abra <http://localhost:3100>.
 
-Se for montar do zero em outra máquina:
+O `docker-compose.yml` usa credenciais só de desenvolvimento (`sugereqr` / `sugereqr`) e guarda os dados no volume `sugereqr_pgdata`. Para apagar o banco local: `docker compose down -v`.
 
-```powershell
-npm install
-Copy-Item .env.example .env   # depois edite os valores
-npm run db:push
-npm run db:seed
-npm run dev
-```
+Se já existir um PostgreSQL local, basta apontar `DATABASE_URL` no `.env` para ele e rodar `npm run db:deploy`.
 
 ### Variáveis de ambiente (`.env`)
 
 | Variável | Para que serve |
 | --- | --- |
-| `DATABASE_URL` | Banco. Localmente `file:./dev.db` (SQLite). |
-| `SESSION_SECRET` | Segredo que assina o cookie de login. Use um valor aleatório grande. |
-| `APP_URL` | Endereço público do site, **sem barra no final**. É o endereço gravado dentro do QR code. Local: `http://localhost:3100`. |
+| `DATABASE_URL` | Conexão PostgreSQL. Localmente, a do `docker-compose.yml`; em produção, a do Neon. |
+| `SESSION_SECRET` | Segredo que assina o cookie de login. Use um valor aleatório grande (mínimo 32 caracteres). |
+| `APP_URL` | Endereço público do site, **sem barra no final**. É o endereço gravado dentro do QR code. Local: `http://localhost:3100`. Produção: `https://sugereqr.vercel.app`. |
 | `ADMIN_NAME` | Nome exibido do administrador. |
 | `ADMIN_EMAIL` | E-mail de login do administrador. |
-| `ADMIN_PASSWORD` | Senha inicial do administrador, usada pelo seed. |
+| `ADMIN_PASSWORD` | Senha do administrador, usada apenas pelo seed. |
 
-O `.env` local já está preenchido com segredos aleatórios e **não deve ser enviado para o Git** (já está no `.gitignore`).
-A senha do administrador local fica em `ADMIN_PASSWORD`, dentro do próprio `.env`.
+O `.env` local tem segredos e **não é enviado para o Git**. O `.env.example` tem só valores de exemplo.
 
 ### Acesso do administrador
 
-- URL: <http://localhost:3100/admin/login>
+- URL local: <http://localhost:3100/admin/login>
+- URL em produção: <https://sugereqr.vercel.app/admin/login>
 - E-mail padrão: `admin@sugereqr.local`
-- Senha: a que está em `ADMIN_PASSWORD` no `.env`.
+- Senha: a definida em `ADMIN_PASSWORD`. A senha de produção não está no repositório; ela foi usada pelo seed diretamente a partir do ambiente local.
 
-Para trocar a senha do administrador: altere `ADMIN_PASSWORD` no `.env`, rode `npm run db:seed` e faça login de novo.
-O seed cria ou atualiza o administrador sem apagar proprietários, estabelecimentos ou sugestões.
+Para trocar a senha: altere `ADMIN_PASSWORD` no ambiente, rode `npm run db:seed` contra o banco desejado e faça login de novo. O seed cria ou atualiza o administrador sem apagar proprietários, estabelecimentos ou sugestões.
 
 ### Acesso do proprietário
 
-- Cadastro: <http://localhost:3100/cadastro>
-- Login: <http://localhost:3100/entrar>
-- Painel: <http://localhost:3100/painel>
+- Cadastro: <https://sugereqr.vercel.app/cadastro>
+- Login: <https://sugereqr.vercel.app/entrar>
+- Painel: <https://sugereqr.vercel.app/painel>
 
 ## Mapa de URLs
 
@@ -111,6 +105,30 @@ O seed cria ou atualiza o administrador sem apagar proprietários, estabelecimen
 | `/s/[token]` | Público, sem login | Formulário anônimo de sugestão |
 | `/api/qr/[token]` | Público | Imagem SVG do QR (404 se pausado ou inativo) |
 
+## Publicação atual
+
+- **Hospedagem:** Vercel, projeto `sugereqr` (plano Hobby), em <https://sugereqr.vercel.app>.
+- **Banco:** PostgreSQL no Neon, plano Free, conectado ao projeto pela integração de Marketplace da Vercel. A Vercel injeta `DATABASE_URL` (pooled) e `DATABASE_URL_UNPOOLED` (direta).
+- **Schema:** versionado em `prisma/migrations/` e aplicado com `prisma migrate deploy`.
+- **Variáveis de produção:** `DATABASE_URL` (Neon), `SESSION_SECRET` (própria de produção, diferente da local) e `APP_URL=https://sugereqr.vercel.app`.
+- **Administrador:** criado no banco de produção pelo seed; não há rota pública para virar administrador.
+- **Deploy:** feito pela CLI da Vercel a partir da branch `main`. O projeto na Vercel ainda não está conectado ao GitHub para deploy automático a cada push.
+
+Para publicar uma nova versão depois de mudar o código:
+
+```powershell
+npx vercel deploy --prod
+```
+
+Se mudar o schema:
+
+```powershell
+# DATABASE_URL precisa ser a conexão DIRETA (sem pooler) do Neon
+npm run db:deploy
+```
+
+**Atenção ao domínio:** o `APP_URL` é gravado dentro de cada QR code. Se o site mudar de endereço, os QR codes já impressos deixam de funcionar; cartazes antigos precisam ser reimpressos. Por isso, use o domínio final antes de distribuir cartazes.
+
 ## Anonimato e privacidade
 
 O anonimato aqui é estrutural, não só uma promessa de tela:
@@ -125,7 +143,7 @@ O anonimato aqui é estrutural, não só uma promessa de tela:
 
 **Limites importantes do anonimato:**
 
-- O aplicativo não registra o IP de quem envia a sugestão, mas a infraestrutura onde o site estiver hospedado (por exemplo, a Vercel) pode manter logs de acesso por conta própria, com IP e horário. Se isso for um problema, trate esses logs no contrato/plano de hospedagem.
+- O aplicativo não registra o IP de quem envia a sugestão, mas a infraestrutura onde o site está hospedado (Vercel, Neon) pode manter logs de acesso por conta própria, com IP e horário. Se isso for um problema, trate esses logs no contrato/plano de hospedagem.
 - O texto é livre. Se a pessoa escrever o próprio nome ou telefone na mensagem, isso vai aparecer para o dono e para o administrador.
 - O administrador da plataforma consegue ver as sugestões de todos os estabelecimentos no painel administrativo.
 - Não há criptografia ponta a ponta: quem opera o banco de dados consegue ler as mensagens.
@@ -133,73 +151,64 @@ O anonimato aqui é estrutural, não só uma promessa de tela:
 ## Segurança e permissões
 
 - Senhas guardadas com hash bcrypt (custo 10).
-- Sessão em cookie `httpOnly` e `SameSite=Lax`, assinado com JWT HS256, validade de 7 dias. O cookie só vai marcado como `Secure` quando `APP_URL` começa com `https://`.
+- Sessão em cookie `httpOnly` e `SameSite=Lax`, assinado com JWT HS256, validade de 7 dias. O cookie só vai marcado como `Secure` quando `APP_URL` começa com `https://` (é o caso da produção).
 - A cada requisição o usuário é reconferido no banco: conta desativada perde o acesso e tem o QR bloqueado.
 - Toda API de estabelecimento ou sugestão confere no servidor se o usuário logado é o dono; quem não é recebe 404 (sem revelar se o id existe).
 - As rotas `/painel` e `/admin` redirecionam quem não tem o papel certo. O administrador não é redirecionado para o painel de proprietário, e vice-versa.
 - Validação com Zod em todas as entradas de API.
+- Cabeçalhos de segurança: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`. A Vercel acrescenta HSTS no domínio HTTPS.
 - Limites de tentativas em memória:
   - cadastro: 20 por hora por IP;
   - login: 10 por 5 minutos por IP + e-mail;
   - sugestões: 6 por 10 minutos por QR code.
-- Em produção, limites em memória valem por instância do servidor e somem quando ela reinicia. Para uso público sério, troque por um armazenamento compartilhado (por exemplo, Redis/Upstash), mantendo o limite por QR code para não guardar IP junto da sugestão.
+- Em produção (funções serverless), os limites em memória valem por instância do servidor e somem quando ela reinicia. Para uso público com muito tráfego, troque por um armazenamento compartilhado (por exemplo, Redis/Upstash), mantendo o limite por QR code para não guardar IP junto da sugestão.
 
 ## Decisões e suposições
 
-- **Administrador único da plataforma:** a conta `ADMIN` é criada pelo seed a partir do `.env`. Não existe tela pública para virar administrador.
+- **Administrador único da plataforma:** a conta `ADMIN` é criada pelo seed a partir do ambiente. Não existe tela pública para virar administrador.
 - **Proprietários se cadastram sozinhos:** não há convite nem aprovação prévia. O administrador pode desativar uma conta depois se precisar.
 - **Administrador não cria contas de proprietário pela interface:** ele acompanha, abre os painéis, marca sugestões e ativa/desativa contas e QR codes.
 - **Um QR por estabelecimento:** cada estabelecimento tem seu próprio token e seu próprio link. Uma conta pode ter vários estabelecimentos, e as sugestões nunca se misturam entre donos diferentes.
 - **Sem app para o cliente:** a página pública funciona no navegador do celular.
-- **Visual:** página em português do Brasil, sem dependências de fontes ou imagens externas (o build funciona offline).
+- **Visual:** página em português do Brasil, sem dependências de fontes ou imagens externas.
 - **Sem Tailwind:** o estilo é um CSS próprio em `src/app/globals.css`.
+- **PostgreSQL em todos os ambientes:** o SQLite foi usado só no início do desenvolvimento local; como não serve para serverless, o projeto passou a usar PostgreSQL com migrações versionadas.
 
 ## O que não está incluído nesta versão
 
-- Publicação/hospedagem (Vercel ou outra). O projeto está apenas local.
+- Domínio próprio (o site usa o subdomínio `sugereqr.vercel.app`).
+- Deploy automático a cada `git push` (o projeto está no GitHub, mas a Vercel ainda não está conectada ao repositório).
 - Envio de e-mail: não há verificação de e-mail, recuperação de senha nem notificação de nova sugestão. Quem esquecer a senha precisa ser ajudado pelo administrador.
 - Atualização automática do painel: as sugestões novas aparecem ao clicar em **Atualizar** ou recarregar a página.
 - Exclusão de estabelecimentos ou de sugestões pela interface (dá para pausar o QR e desativar a conta).
 - Anexos, fotos ou exportação das sugestões.
 - Login com Google ou outros provedores.
 - Termos de uso e política de privacidade jurídicos.
-
-## Publicar na Vercel (passo futuro, ainda não feito)
-
-O código usa SQLite local para funcionar sem configuração. **SQLite em arquivo não serve para a Vercel**, porque o sistema de arquivos das funções não é permanente. Para publicar de verdade será preciso:
-
-1. Criar um banco PostgreSQL (por exemplo, Neon ou Supabase).
-2. Em `prisma/schema.prisma`, trocar `provider = "sqlite"` por `provider = "postgresql"`.
-3. Configurar `DATABASE_URL` do PostgreSQL e rodar `npx prisma db push` (ou criar uma migração com `prisma migrate deploy`).
-4. Cadastrar na Vercel as variáveis `DATABASE_URL`, `SESSION_SECRET`, `APP_URL`, `ADMIN_NAME`, `ADMIN_EMAIL` e `ADMIN_PASSWORD`.
-5. Usar em `APP_URL` o endereço público final em HTTPS (por exemplo, `https://seu-dominio.com.br`), porque é ele que vai dentro de cada QR code. Se o domínio mudar depois, os QR codes já impressos deixam de funcionar.
-6. Rodar o seed do administrador contra o banco de produção.
-7. Trocar o limite de tentativas em memória por um armazenamento compartilhado, como citado acima.
-
-Nada disso foi executado: nenhum deploy, compra ou cobrança foi feita.
+- Limite de tentativas compartilhado entre instâncias serverless.
 
 ## Estrutura do projeto
 
 ```
-D:\Projetos\sugereqr
+sugereqr/
 ├─ prisma/
-│  ├─ schema.prisma       # User, Establishment, Suggestion
-│  ├─ seed.ts             # cria/atualiza o administrador a partir do .env
-│  └─ dev.db              # banco SQLite local (fora do Git)
+│  ├─ schema.prisma              # User, Establishment, Suggestion (PostgreSQL)
+│  ├─ seed.ts                    # cria/atualiza o administrador a partir do ambiente
+│  └─ migrations/                # histórico versionado do schema
 ├─ src/
 │  ├─ app/
-│  │  ├─ page.tsx         # landing
-│  │  ├─ cadastro/        # cadastro de proprietário
-│  │  ├─ entrar/          # login de proprietário
-│  │  ├─ painel/          # área do proprietário
-│  │  ├─ admin/           # login + área administrativa
-│  │  ├─ s/[token]/       # formulário público anônimo
-│  │  ├─ api/             # auth, establishments, suggestions, qr, admin
-│  │  └─ globals.css      # estilos, responsivo e regras de impressão A4
-│  ├─ components/         # formulários, painéis, cartaz, logo, botões
-│  └─ lib/                # prisma, auth, validação, tokens, formatação, limite
-├─ .env.example
-├─ .env                   # local, fora do Git
+│  │  ├─ page.tsx                # landing
+│  │  ├─ cadastro/               # cadastro de proprietário
+│  │  ├─ entrar/                 # login de proprietário
+│  │  ├─ painel/                 # área do proprietário
+│  │  ├─ admin/                  # login + área administrativa
+│  │  ├─ s/[token]/              # formulário público anônimo
+│  │  ├─ api/                    # auth, establishments, suggestions, qr, admin
+│  │  └─ globals.css             # estilos, responsivo e regras de impressão A4
+│  ├─ components/                # formulários, painéis, cartaz, logo, botões
+│  └─ lib/                       # prisma, auth, validação, tokens, formatação, limite
+├─ docker-compose.yml            # PostgreSQL local de desenvolvimento
+├─ .env.example                  # modelo sem segredos
+├─ .env                          # local, fora do Git
 └─ package.json
 ```
 
@@ -207,11 +216,12 @@ D:\Projetos\sugereqr
 
 ```powershell
 npm run dev         # servidor de desenvolvimento em http://localhost:3100
-npm run build       # build de produção
+npm run build       # gera o Prisma Client e faz o build de produção
 npm start           # sobe o build de produção em http://localhost:3100
 npm run typecheck   # TypeScript sem gerar arquivos
 npm test            # testes unitários (Vitest)
-npm run db:push     # aplica o schema no banco configurado
+npm run db:deploy   # aplica as migrações no banco configurado
+npm run db:push     # sincroniza o schema sem migração (útil só em desenvolvimento)
 npm run db:seed     # cria/atualiza o administrador
 ```
 
@@ -220,6 +230,6 @@ npm run db:seed     # cria/atualiza o administrador
 - `npm run typecheck`: sem erros.
 - `npm test`: 23 testes unitários passando (validação, formatação, tokens e limite de tentativas).
 - Build de produção (`npm run build`): concluído.
-- Bateria de ponta a ponta contra um servidor e um banco separados: **89 verificações, todas passando**, cobrindo cadastro, login, isolamento entre proprietários, bloqueio de rotas, geração do QR, página pública, envio anônimo, marcação de lida, pausa/reativação de QR, cartaz de QR pausado, desativação/reativação de conta, limite de envios e logout.
-- Conferência do banco: a tabela `Suggestion` não tem nenhuma coluna de identificação de quem enviou; o QR servido é idêntico ao gerado para a URL pública do estabelecimento.
-- Conferência visual no navegador: landing, login administrativo, painel administrativo, painel do proprietário, cartaz de impressão e formulário público com mensagem de agradecimento.
+- **Produção (<https://sugereqr.vercel.app>): 92 verificações de ponta a ponta, todas passando**, cobrindo login do administrador, cookie `HttpOnly`/`Secure`/`SameSite=Lax`, HSTS, cadastro de proprietários, e-mail repetido, isolamento entre contas, bloqueio de rotas, QR em SVG apontando para a URL pública, download do QR, cartaz, envio anônimo, descarte de campos extras de identificação, marcação de lida, pausa/reativação de QR, desativação/reativação de conta, limite de envios, logout e conferência de que o banco de produção não tem colunas de identificação na tabela `Suggestion`.
+- Os dados de teste usados nessa bateria foram removidos do banco de produção ao final; ele ficou apenas com a conta de administrador.
+- **Ambiente local:** PostgreSQL do `docker-compose.yml` com as migrações aplicadas e o administrador criado pelo seed; servidor local na porta 3100 conferido com login do administrador, redirecionamentos de papel e estado vazio do painel.

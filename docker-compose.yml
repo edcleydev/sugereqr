@@ -1,0 +1,23 @@
+# PostgreSQL só para desenvolvimento local.
+# Produção usa o Neon conectado pela Vercel; estas credenciais não são usadas lá.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sugereqr-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sugereqr
+      POSTGRES_PASSWORD: sugereqr
+      POSTGRES_DB: sugereqr
+    ports:
+      - "5434:5432"
+    volumes:
+      - sugereqr_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sugereqr -d sugereqr"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  sugereqr_pgdata:

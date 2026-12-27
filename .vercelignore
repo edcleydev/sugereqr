@@ -1,0 +1,18 @@
+# Nada de segredos, banco local ou arquivos gerados no envio para a Vercel.
+.env
+.env.*
+!.env.example
+.vercel
+node_modules
+.next
+coverage
+*.log
+*.tsbuildinfo
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.pem
+*.key

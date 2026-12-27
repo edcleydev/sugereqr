@@ -3,11 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-// Perfis ficam como texto porque o SQLite não tem enum:
+// Perfis ficam como texto para manter o schema simples:
 // "ADMIN" (dono da plataforma) ou "OWNER" (proprietário do estabelecimento).
 model User {
   id           String          @id @default(cuid())
