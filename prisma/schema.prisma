@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Perfis ficam como texto porque o SQLite não tem enum:
+// "ADMIN" (dono da plataforma) ou "OWNER" (proprietário do estabelecimento).
+model User {
+  id           String          @id @default(cuid())
+  name         String
+  email        String          @unique
+  passwordHash String
+  role         String          @default("OWNER")
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  establishments Establishment[]
+}
+
+model Establishment {
+  id          String       @id @default(cuid())
+  ownerId     String
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name        String
+  // Código público e aleatório que fica dentro do QR code.
+  token       String       @unique
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  suggestions Suggestion[]
+
+  @@index([ownerId])
+}
+
+// Uma sugestão NÃO guarda quem enviou: sem nome, e-mail, IP, cookie ou aparelho.
+model Suggestion {
+  id              String        @id @default(cuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  rating          Int?
+  message         String
+  readAt          DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@index([establishmentId, createdAt])
+}
